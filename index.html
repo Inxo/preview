@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Кадр — видеохостинг</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Schibsted+Grotesk:wght@500;600;700;800&family=Figtree:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { background:#16181d; margin:0; }
+    #root { min-height:100vh; }
+    .boot { min-height:100vh; display:grid; place-items:center; color:#5b6172;
+      font-family:'Hanken Grotesk',system-ui,sans-serif; font-size:14px; gap:14px; }
+    .boot__mark { width:46px; height:46px; border-radius:14px; background:#2f6bff; display:grid; place-items:center;
+      box-shadow:0 10px 30px rgba(47,107,255,.4); animation:bootpulse 1.3s ease-in-out infinite; }
+    @keyframes bootpulse { 0%,100%{ transform:scale(1); opacity:.85; } 50%{ transform:scale(1.08); opacity:1; } }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="boot">
+      <div class="boot__mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M6 4.5v15l13-7.5z"/></svg>
+      </div>
+      <div>Загружаем Кадр…</div>
+    </div>
+  </div>
+
+  <template id="__bundler_thumbnail">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" rx="20" fill="#2f6bff"/>
+      <path d="M40 33v34l28-17z" fill="#fff"/>
+    </svg>
+  </template>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+  <!-- Preview serves subresources only with the page token; Babel's own XHR
+       drops it, so we fetch + transform + run each module ourselves, in order. -->
+  <script>
+    (async function () {
+      const q = location.search;
+      const get = async (f) => {
+        const r = await fetch(f + q);
+        if (!r.ok) throw new Error(f + ' → ' + r.status);
+        return r.text();
+      };
+      const fail = (f, e) => {
+        console.error('Load failed:', f, e);
+        const root = document.getElementById('root');
+        if (root) root.innerHTML =
+          '<div style="color:#e0654a;font-family:sans-serif;padding:48px;max-width:640px;margin:0 auto">' +
+          '<b>Ошибка загрузки ' + f + '</b><br><pre style="white-space:pre-wrap">' +
+          (e && e.message || e) + '</pre></div>';
+      };
+      let css = '';
+      const files = ['data.jsx','components.jsx','subscribe-modal.jsx','channel.jsx',
+        'watch.jsx','auth.jsx','settings.jsx','upload.jsx','tweaks-panel.jsx','app.jsx'];
+
+      // Fetch everything in parallel (keep order for execution).
+      const fetched = await Promise.all([
+        get('styles.css').then((t) => { css = t; }).catch((e) => console.error('styles.css', e)),
+        ...files.map((f) => get(f).then((t) => ({ f, t })).catch((e) => ({ f, err: e }))),
+      ]);
+
+      const st = document.createElement('style');
+      st.textContent = css;
+      document.head.appendChild(st);
+
+      for (const item of fetched.slice(1)) {
+        if (item.err) { fail(item.f, item.err); return; }
+        let code;
+        try {
+          code = Babel.transform(item.t, { presets: ['react'], filename: item.f }).code;
+        } catch (e) { fail(item.f, e); return; }
+        const s = document.createElement('script');
+        s.textContent = code + '\n//# sourceURL=' + item.f;
+        document.body.appendChild(s);
+      }
+    })();
+  </script>
+</body>
+</html>
